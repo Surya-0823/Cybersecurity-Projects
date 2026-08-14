@@ -6,7 +6,7 @@ simulate.py
 HTTP traffic simulator for generating realistic attack and
 normal log patterns against the dev-log target application
 
-Provides 11 traffic modes via argparse: normal (benign
+Provides 12 traffic modes via argparse: normal (benign
 browsing with GET/POST mix), sqli (12 SQL injection
 payloads), xss (10 script/event handler vectors),
 traversal (10 dot-dot-slash and encoding variants), cmdi
@@ -14,9 +14,10 @@ traversal (10 dot-dot-slash and encoding variants), cmdi
 lookup variants), ssrf (5 cloud metadata and internal
 service targets), xxe (5 XML external entity payloads),
 scanner (20 recon paths with 11 scanner user-agents),
-flood (rapid-fire requests), and mixed (50/10/40
-normal/scanner/attack split). Uses urllib for HTTP
-requests with configurable count, delay, and target
+flood (rapid-fire requests), mixed (50/10/40
+normal/scanner/attack split), and probe (anomalous HTTP
+methods GET/POST/PUT/DELETE/PATCH/OPTIONS). Uses urllib for
+HTTP requests with configurable count, delay, and target
 URL. Checks /health reachability before starting
 
 Connects to:
@@ -173,8 +174,8 @@ def send(target, path, user_agent=None, method="GET"):
     url = f"{target}{_url_path}"
     ua = user_agent or random.choice(NORMAL_USER_AGENTS)
     req = urllib.request.Request(url, headers={"User-Agent": ua})
-    if method == "POST":
-        req.method = "POST"
+    req.method = method
+    if method in ("POST", "PUT", "PATCH"):
         req.data = b'{"username":"test","password":"test"}'
         req.add_header("Content-Type", "application/json")
     try:
@@ -279,6 +280,17 @@ def run_mixed(target, count, delay):
         time.sleep(delay)
 
 
+def run_probe(target, count, delay):
+    print(f"Sending {count} method-anomaly probe requests...")
+    methods = ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"]
+    for i in range(count):
+        method = random.choice(methods)
+        path = random.choice(NORMAL_PATHS)
+        status = send(target, path, method=method)
+        print(f"  [{i + 1}/{count}] {method:<7} {path} -> {status}")
+        time.sleep(delay)
+
+
 MODES = {
     "normal": lambda t, c, d: run_normal(t, c, d),
     "sqli": lambda t, c, d: run_attack(t, c, d, "sqli"),
@@ -291,6 +303,7 @@ MODES = {
     "scanner": lambda t, c, d: run_scanner(t, c, d),
     "flood": lambda t, c, d: run_flood(t, c, d),
     "mixed": lambda t, c, d: run_mixed(t, c, d),
+    "probe": lambda t, c, d: run_probe(t, c, d),
 }
 
 

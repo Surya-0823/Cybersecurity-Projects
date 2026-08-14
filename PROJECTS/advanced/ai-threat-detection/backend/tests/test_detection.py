@@ -16,8 +16,9 @@ rules aggregate to higher scores, scores are clamped to
 (LOW < 0.5, MEDIUM >= 0.5, HIGH >= 0.7), component_scores
 match matched_rules, FILE_INCLUSION detects PHP stream
 wrappers, DOUBLE_ENCODING detects %25-prefixed sequences,
-CRLF_INJECTION detects %0d%0a header injection, and
-OPEN_REDIRECT detects redirect params to external URLs
+CRLF_INJECTION detects %0d%0a header injection,
+OPEN_REDIRECT detects redirect params to external URLs,
+and high method entropy fires METHOD_ANOMALY
 
 Connects to:
   core/detection/rules  - RuleEngine
@@ -54,7 +55,7 @@ def _make_entry(
     )
 
 
-def _empty_windowed() -> dict[str, float]:
+def _empty_windowed() -> dict[str, int | float | bool | str]:
     """
     Windowed features representing a quiet IP.
     """
@@ -279,3 +280,30 @@ def test_open_redirect() -> None:
     result = ENGINE.score_request(_empty_windowed(), entry)
     assert "OPEN_REDIRECT" in result.matched_rules
     assert result.threat_score >= 0.5
+
+
+def test_method_anomaly() -> None:
+    """
+    High method entropy in the 5-minute window fires METHOD_ANOMALY.
+    """
+    windowed = _empty_windowed()
+    windowed["method_entropy_5m"] = 1.8
+    result = ENGINE.score_request(windowed, _make_entry())
+    assert "METHOD_ANOMALY" in result.matched_rules
+    assert result.component_scores["METHOD_ANOMALY"] == 0.30
+    assert result.threat_score >= 0.30
+
+
+def test_method_entropy_normal_does_not_fire() -> None:
+    """
+    Normal method entropy (<= 1.5) does not fire METHOD_ANOMALY.
+    """
+    windowed = _empty_windowed()
+    windowed["method_entropy_5m"] = 0.5
+    result = ENGINE.score_request(windowed, _make_entry())
+    assert "METHOD_ANOMALY" not in result.matched_rules
+    assert "METHOD_ANOMALY" not in result.component_scores
+
+    windowed["method_entropy_5m"] = 1.5
+    result_boundary = ENGINE.score_request(windowed, _make_entry())
+    assert "METHOD_ANOMALY" not in result_boundary.matched_rules

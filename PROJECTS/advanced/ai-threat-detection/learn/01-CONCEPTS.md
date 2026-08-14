@@ -284,12 +284,13 @@ The rule engine evaluates 9 regex-based patterns against each request URI:
 
 ### Behavioral Threshold Rules
 
-Two rules use windowed features rather than pattern matching:
+Three rules use windowed features rather than pattern matching:
 
 | Rule | Threshold | Score |
 |---|---|---|
 | RATE_ANOMALY | > 100 requests/minute | 0.30 |
 | HIGH_ERROR_RATE | > 50% 4xx/5xx in 5 minutes | 0.25 |
+| METHOD_ANOMALY | > 1.5 method entropy in 5 minutes | 0.30 |
 
 ### Scoring Logic
 
